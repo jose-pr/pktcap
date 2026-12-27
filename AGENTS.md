@@ -91,7 +91,7 @@ clean run says nothing about the other two.
   what it provides, and nothing imported from a private netimps module.
 - **Comments describe the code as it is**: the constraint, the reason, the
   unit. `tests/test_comments.py` enforces it over the source and the header.
-- **Line endings are LF** (`.gitattributes`); a capture file is `-text`.
+- **Line endings are LF** (`.gitattributes`), including the hex capture fixtures.
 
 ## Releasing
 

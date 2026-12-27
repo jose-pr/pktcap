@@ -12,12 +12,12 @@ by this library's own ``LiveCapture`` and written by its ``PcapngWriter``, so
 that the reference says what it makes of them. Naming cases records only
 those, and leaves the others as they were recorded.
 
-The captures are evidence: once recorded they are committed as they are, and
-``record.py`` asks tshark what is in them.
+The captures are stored as hexadecimal text. ``record.py`` decodes the
+original octets for tshark.
 """
 
+import io
 import pathlib
-import shutil
 import signal
 import socket
 import subprocess
@@ -25,6 +25,8 @@ import sys
 import tempfile
 import threading
 import time
+
+from capture_hex import read_hex, write_hex
 
 HERE = pathlib.Path(__file__).resolve().parent
 PORT = 47001
@@ -167,8 +169,9 @@ def record(name, workdir):
         tool.wait(timeout=10)
     destination = HERE / "cases" / name
     destination.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(target, destination / filename)
-    print("%-32s %6d octets" % (name, (destination / filename).stat().st_size))
+    data = target.read_bytes()
+    write_hex(destination / (filename + ".hex"), data)
+    print("%-32s %6d octets" % (name, len(data)))
 
 
 def record_live():
@@ -197,9 +200,11 @@ def record_live():
         sender.join()
     destination = HERE / "cases" / LIVE
     destination.mkdir(parents=True, exist_ok=True)
-    with pktcap.PcapngWriter(destination / "case.pcapng") as writer:
+    stream = io.BytesIO()
+    with pktcap.PcapngWriter(stream) as writer:
         for frame in kept:
             writer.write_frame(frame)
+    write_hex(destination / "case.pcapng.hex", stream.getvalue())
     print("%-32s %6d frames" % (LIVE, len(kept)))
 
 
@@ -228,17 +233,17 @@ def main(wanted):
             continue
         destination = HERE / "cases" / name
         destination.mkdir(parents=True, exist_ok=True)
-        subprocess.run(
-            [
-                "editcap",
-                "-F",
-                "pcapng",
-                str(HERE / "cases" / source / "case.pcap"),
-                str(destination / "case.pcapng"),
-            ],
-            check=True,
-        )
-        print("%-32s %6d octets" % (name, (destination / "case.pcapng").stat().st_size))
+        with tempfile.TemporaryDirectory() as temporary:
+            input_path = pathlib.Path(temporary) / "case.pcap"
+            output_path = pathlib.Path(temporary) / "case.pcapng"
+            input_path.write_bytes(read_hex(HERE / "cases" / source / "case.pcap.hex"))
+            subprocess.run(
+                ["editcap", "-F", "pcapng", str(input_path), str(output_path)],
+                check=True,
+            )
+            data = output_path.read_bytes()
+        write_hex(destination / "case.pcapng.hex", data)
+        print("%-32s %6d octets" % (name, len(data)))
 
 
 if __name__ == "__main__":

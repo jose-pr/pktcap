@@ -25,6 +25,8 @@ import subprocess
 import sys
 import tempfile
 
+from capture_hex import read_hex
+
 HERE = pathlib.Path(__file__).resolve().parent
 CASES = HERE / "cases"
 
@@ -249,17 +251,20 @@ def written(question):
 
 def record(case, reference):
     golden = {"reference": reference}
-    if case.name.startswith("write-"):
+    verify = case.name.startswith("write-")
+    if verify:
         question = json.loads((case / "case.json").read_text(encoding="utf-8"))
         data = written(question)
         golden["sha256"] = hashlib.sha256(data).hexdigest()
-        with tempfile.TemporaryDirectory() as temporary:
-            path = pathlib.Path(temporary) / "case"
-            path.write_bytes(data)
-            golden.update(_ask(path, verify=True))
+        filename = "case"
     else:
-        (path,) = [p for p in case.iterdir() if p.name.startswith("case.")]
-        golden.update(_ask(path))
+        (capture,) = case.glob("case.*.hex")
+        data = read_hex(capture)
+        filename = capture.stem
+    with tempfile.TemporaryDirectory() as temporary:
+        path = pathlib.Path(temporary) / filename
+        path.write_bytes(data)
+        golden.update(_ask(path, verify=verify))
     return golden
 
 

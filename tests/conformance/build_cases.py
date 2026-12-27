@@ -16,6 +16,8 @@ import pathlib
 import struct
 import sys
 
+from capture_hex import write_hex
+
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
@@ -538,7 +540,8 @@ def main():
     for name, (filename, data) in sorted(cases().items()):
         directory = root / name
         directory.mkdir(parents=True, exist_ok=True)
-        (directory / filename).write_bytes(data)
+        filename += ".hex"
+        write_hex(directory / filename, data)
         print("%-48s %6d octets" % (name + "/" + filename, len(data)))
     for name, question in sorted(questions().items()):
         directory = root / name

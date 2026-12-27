@@ -1,8 +1,8 @@
 """Replay what the reference recorded: pktcap against tshark, with no tool
 installed.
 
-Each directory under ``cases/`` holds an input (``case.pcap``,
-``case.pcapng``, or ``case.json`` for what a writer is asked to write) and
+Each directory under ``cases/`` holds an input (``case.pcap.hex``,
+``case.pcapng.hex``, or ``case.json`` for what a writer is asked to write) and
 ``golden.json``, tshark's answer about it, recorded by ``record.py``.
 
 - ``read-``: pktcap reads the same frames, names the same layers with the
@@ -29,6 +29,7 @@ import re
 
 import pytest
 
+from capture_hex import read_hex
 from pktcap import (
     CapturedFrame,
     CaptureFormatError,
@@ -78,8 +79,8 @@ def _golden(case):
 
 
 def _capture(case):
-    (path,) = [p for p in case.iterdir() if p.name in ("case.pcap", "case.pcapng")]
-    return path
+    (path,) = case.glob("case.*.hex")
+    return io.BytesIO(read_hex(path))
 
 
 def _as_golden(datagram):
